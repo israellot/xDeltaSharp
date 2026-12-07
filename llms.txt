@@ -1,0 +1,19 @@
+# XDeltaSharp
+
+> XDeltaSharp (NuGet xdelta) creates and applies VCDIFF binary patches in managed C# on .NET 8–11. Build incremental file updates, decode streams with output limits and exchange compatible patches with xdelta3 without native dependencies.
+
+## Guides
+
+- [Generate and apply a binary patch in C#](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/quickstart.md)
+- [Choosing a binary update format in .NET](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/decision-guide.md)
+- [Incremental file updates and game assets](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/use-cases.md)
+- [Apply a downloaded patch with bounded output](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/examples.md)
+- [XDeltaSharp compatibility and limits](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/limitations.md)
+- [Move from xdelta3 or upgrade XDeltaSharp to v3](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/migration.md)
+- [Binary delta compression in C# compared with native xdelta3](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/docs/comparison.md)
+
+## Optional
+
+- [Combined guide](https://raw.githubusercontent.com/israellot/xDeltaSharp/master/llms-full.txt)
+- [NuGet package](https://www.nuget.org/packages/xdelta)
+- [Agent skill](https://github.com/israellot/agent-skills/tree/main/skills/dotnet-binary-delta)

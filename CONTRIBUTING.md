@@ -30,3 +30,7 @@ The regular suite also mutates four decoder seed patches. Each case flips a sing
 ## Open a pull request
 
 Push your branch and open a pull request against `israellot/xdeltasharp:master`. Describe the behavior you changed, why it matters to a caller, and how you tested it. Link the issue if there is one. GitHub Actions runs the suite on Linux and Windows. Check the results and push any follow-up fixes to the same branch.
+
+## Update the reading guides
+
+Edit the Markdown in `docs/` and the library summary in `context7.json`. Run `python3 eng/build-guides.py` to refresh `llms.txt` and `llms-full.txt`. Include both generated files in the change. CI checks them with `--check`.
