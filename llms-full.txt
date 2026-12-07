@@ -1,0 +1,147 @@
+# XDeltaSharp
+
+> XDeltaSharp (NuGet xdelta) creates and applies VCDIFF binary patches in managed C# on .NET 8–11. Build incremental file updates, decode streams with output limits and exchange compatible patches with xdelta3 without native dependencies.
+
+# Generate and apply a binary patch in C#
+
+Install **xdelta** from NuGet. The library and namespace are **XDeltaSharp**. The core runs on .NET 8 through 11 without a native xdelta3 installation.
+
+```sh
+dotnet new console -n Patcher -f net8.0
+cd Patcher
+dotnet add package xdelta --version 3.0.0
+```
+
+Replace Program.cs and run `dotnet run -c Release`. It prints the patch size and fails if reconstruction changes any byte.
+
+```csharp
+using XDeltaSharp;
+
+var original = "catalog revision one"u8;
+var updated = "catalog revision two"u8;
+byte[] patch = Vcdiff.Encode(original, updated);
+byte[] restored = Vcdiff.Decode(original, patch);
+if (!updated.SequenceEqual(restored))
+    throw new InvalidDataException("Round trip failed");
+Console.WriteLine(patch.Length);
+```
+
+The sender needs both versions. The recipient needs the patch and the exact original bytes. A tiny patch can exceed the size of the new file because each patch carries format headers.
+
+## Further reading
+
+[Use cases](https://github.com/israellot/xDeltaSharp/blob/master/docs/use-cases.md) · [Limitations](https://github.com/israellot/xDeltaSharp/blob/master/docs/limitations.md) · [More examples](https://github.com/israellot/xDeltaSharp/blob/master/docs/examples.md) · [Agent skill](https://github.com/israellot/agent-skills/tree/main/skills/dotnet-binary-delta)
+
+# Choosing a binary update format in .NET
+
+| Situation | Practical choice |
+| --- | --- |
+| Clients already have a known base file with many unchanged byte ranges | Measure a VCDIFF patch from XDeltaSharp (NuGet xdelta). |
+| Clients lack the base, or compression or encryption changes most bytes | Compare with a compressed full download and keep that fallback. |
+| A human needs to review edits | Use a line or structured diff. Binary copy instructions obscure the edits. |
+| An existing updater requires another format such as BSDIFF | Use its matching codec. Formats are not interchangeable. |
+| A producer already runs xdelta3 | Keep the producer and test a managed decoder against real patches. Check secondary compression first. |
+| Both encoder inputs cannot fit in memory | Evaluate a file-oriented encoder such as the xdelta3 CLI. XDeltaSharp offers streaming decode. |
+
+Compare transferred bytes **after** transport compression, peak memory, client apply time and scratch disk space. A smaller patch may still cost more than a full download on a constrained client.
+
+# Incremental file updates and game assets
+
+## Ship an update to several installed versions
+
+Build one patch per supported base and record its source hash, target hash, target length and download URL in an authenticated manifest. Pick by actual installed hash. Prefer a full download when the base is unknown or a patch costs more. A chain saves server storage at the cost of extra intermediate writes and failure points.
+
+## Apply xdelta3 patches without native dependencies
+
+For the default table and uncompressed sections, use the managed xdelta package. If you control the producer, use `xdelta3 -e -S none -s base.bin new.bin update.vcdiff`. Test both directions with a representative multi-window fixture. See [compatibility](https://github.com/israellot/xDeltaSharp/blob/master/docs/limitations.md) for LZMA and armor.
+
+## Update Unity asset bundles with a launcher
+
+Unity and IL2CPP compatibility are untested. One practical architecture is a separate .NET 8+ launcher that patches closed bundles before starting the game. For in-player integration, verify the actual scripting profile, target platform and build backend can load and run the package first. Repacking a bundle can shift or scramble matching bytes. Measure patch sizes on shipped bundles and retain a full download path.
+
+# Apply a downloaded patch with bounded output
+
+Use the [Patcher project](https://github.com/israellot/xDeltaSharp/blob/master/docs/quickstart.md). This Program.cs takes the base file, patch path, a fresh staging path and the expected SHA-256 hex digest from a trusted release manifest. Check the base against that manifest before calling it. Adjust the example limits to match your producer.
+
+```csharp
+using System.Security.Cryptography;
+using XDeltaSharp;
+
+using var source = File.OpenRead(args[0]);
+using var patch = File.OpenRead(args[1]);
+using var staged = new FileStream(args[2], FileMode.CreateNew, FileAccess.ReadWrite);
+const int MiB = 1024 * 1024;
+Vcdiff.Decode(source, patch, staged, new VcdiffDecodeOptions
+{
+    MaxEncodedWindowBytes = 16 * MiB,
+    MaxWindowBytes = 16 * MiB,
+    MaxOutputBytes = 512L * MiB
+});
+staged.Position = 0;
+if (!SHA256.HashData(staged).AsSpan().SequenceEqual(Convert.FromHexString(args[3])))
+    throw new InvalidDataException("Unexpected target digest");
+```
+
+On success, close the streams before promoting the staged file. On failure discard only the staging file created by this attempt. Keep the installed copy available for recovery.
+
+## Reuse memory for small updates
+
+For a known target length, pass a destination span. Only the returned prefix contains the decoded bytes.
+
+```csharp
+using XDeltaSharp;
+
+var source = "old"u8;
+var patch = Vcdiff.Encode(source, "new"u8);
+Span<byte> buffer = stackalloc byte[32];
+int written = Vcdiff.Decode(source, patch, buffer);
+if (!buffer[..written].SequenceEqual("new"u8)) throw new InvalidDataException();
+```
+
+# XDeltaSharp compatibility and limits
+
+- Core encoding takes both inputs in memory. It emits VCDIFF with the default code table and uncompressed sections. A file extension alone cannot establish compatibility.
+- For LZMA secondary compression, install [xdelta.Lzma](https://github.com/israellot/xDeltaSharp/blob/master/src/XDeltaSharp.Lzma/README.md) and call LzmaVcdiff.Decode. Bound expanded sections and dictionary memory as well as output. Custom code tables and arbitrary secondary codecs are outside core support.
+- For embedded BLAKE3 digests, install [xdelta.Blake3](https://github.com/israellot/xDeltaSharp/blob/master/src/XDeltaSharp.Blake3/README.md). Verify permits missing armor. Require enforces a target digest and applicable source digests. Authenticate the expected result independently.
+- Stream decoding reads the patch sequentially. Source copies need readable, seekable input. Copies from earlier target windows need readable, seekable output. The caller owns the streams.
+- Default limits allow Array.MaxLength encoded bytes per stream window, 64 MiB decoded per window and unrestricted total output. Set all applicable limits for downloaded data. A failed decode can leave partial or unverified output.
+- Native AOT, trimming and Unity are untested. Test on the actual runtime before relying on them.
+
+# Move from xdelta3 or upgrade XDeltaSharp to v3
+
+## Replace a native decoder
+
+Keep a known base, patch and expected target from the old pipeline. For patches made with `xdelta3 -e -S none -s base.bin new.bin update.vcdiff`, replace the decode subprocess with `Vcdiff.Decode(source, patch, destination, options)`. Supply streams and a VcdiffDecodeOptions instance. Compare the output byte for byte. For LZMA patches use the managed add-on or regenerate compatible patches.
+
+To test a new managed encoder against an existing receiver, save the result of `Vcdiff.Encode(original, updated)` and run `xdelta3 -d -s base.bin update.vcdiff restored.bin`. Compare restored.bin with new.bin. Different valid encoders can produce different patch bytes.
+
+## Upgrade the NuGet packages together
+
+Version 3 keeps the patch format and moves settings into options objects. Replace DecodeWithLimits with Decode plus VcdiffDecodeOptions. Replace DecodeWithSecondaryLimits with LzmaVcdiff.Decode plus LzmaDecodeOptions. Move armor into the decode options. Simple two-input calls stay the same.
+
+```csharp
+using XDeltaSharp;
+
+var original = "before"u8;
+var patch = Vcdiff.Encode(original, "after"u8,
+    new VcdiffEncodeOptions { CompressionLevel = 6, Optimize = true });
+var result = Vcdiff.Decode(original, patch,
+    new VcdiffDecodeOptions { MaxOutputBytes = 1024 });
+if (!"after"u8.SequenceEqual(result)) throw new InvalidDataException();
+```
+
+# Binary delta compression in C# compared with native xdelta3
+
+An updater has two budgets. The server pays to find reusable byte ranges. Each client pays to download the remaining bytes and reconstruct the file. Measure those costs separately before choosing a codec or raising the compression level.
+
+## What one file pair tells us
+
+On two 1.25 MB editions of *Moby-Dick*, level 3 produced 21,287 bytes with XDeltaSharp and 21,534 bytes with xdelta3. Both transfers are about 1.7% of the target. On Apple M1, median encoding took 2.29 ms in managed code and 5.58 ms in native code. Decoding the same native patch took 0.21 and 0.22 ms respectively. On AMD EPYC 9V74 the native decoder finished slightly earlier, 0.15 versus 0.17 ms.
+
+The [benchmark](https://github.com/israellot/xDeltaSharp/blob/master/benchmarks/README.md#reproduce-the-readme-comparison) runs .NET 11 and xdelta3 3.2.2 in process with memory buffers. It excludes disk, network and process startup. The [level sweep](https://github.com/israellot/xDeltaSharp/blob/master/benchmarks/Results/MobyDick-xdelta3-net11.csv) shows the tradeoff as the encoder searches harder.
+
+## Repeat on release artifacts
+
+Take consecutive shipping builds and one older supported base. For each pair, compare a full compressed download with the actual transported patch. Record creation time, peak memory, apply time and final digest on representative client hardware. Include a repacked or encrypted asset where matches may disappear.
+
+If clients already receive xdelta3 patches, migrate one side at a time using the [interop checks](https://github.com/israellot/xDeltaSharp/blob/master/docs/migration.md). A managed decoder can simplify deployment even when decode times are close. Keep a full-file fallback for missing bases and interrupted installs.

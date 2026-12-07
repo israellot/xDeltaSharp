@@ -1,0 +1,20 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "XDeltaSharp",
+  "description": "XDeltaSharp (NuGet xdelta) creates and applies VCDIFF binary patches in managed C# on .NET 8–11. Build incremental file updates, decode streams with output limits and exchange compatible patches with xdelta3 without native dependencies.",
+  "folders": [
+    "docs",
+    "src/XDeltaSharp.Lzma",
+    "src/XDeltaSharp.Blake3"
+  ],
+  "excludeFiles": [
+    "PublicAPI.Shipped.txt",
+    "PublicAPI.Unshipped.txt",
+    "llms.txt",
+    "llms-full.txt"
+  ],
+  "rules": [
+    "Install xdelta and import XDeltaSharp. Version 3 takes options objects.",
+    "Decode downloaded patches into a separate file with explicit limits and verify the result against a trusted digest before replacement."
+  ]
+}

@@ -12,6 +12,8 @@ XDeltaSharp creates and applies VCDIFF binary patches in managed C#. For example
 - Apply a patch window by window from a stream, with limits on buffering and total output.
 - Write patches to an `IBufferWriter<byte>` and decode into a buffer you already own.
 
+[Quickstart](https://github.com/israellot/xDeltaSharp/blob/master/docs/quickstart.md) · [When to use it](https://github.com/israellot/xDeltaSharp/blob/master/docs/decision-guide.md) · [Examples](https://github.com/israellot/xDeltaSharp/blob/master/docs/examples.md) · [Migration](https://github.com/israellot/xDeltaSharp/blob/master/docs/migration.md) · [Benchmark comparison](https://github.com/israellot/xDeltaSharp/blob/master/docs/comparison.md)
+
 ## Create and apply your first patch
 
 ```sh
@@ -123,6 +125,10 @@ xdelta3 -d -s original.bin update.vcdiff restored.bin
 | --- | --- | --- |
 | LZMA secondary compression | [xdelta.Lzma](https://www.nuget.org/packages/xdelta.Lzma) | `LzmaVcdiff.Decode(original, patch)` |
 | Embedded BLAKE3 digests | [xdelta.Blake3](https://www.nuget.org/packages/xdelta.Blake3) | `new VcdiffDecodeOptions { Armor = Blake3Armor.Verify }` |
+
+## Developer resources
+
+[Agent skill](https://github.com/israellot/agent-skills/tree/main/skills/dotnet-binary-delta) · [Documentation index](https://github.com/israellot/xDeltaSharp/blob/master/llms.txt)
 
 ## Testing and contributing
 

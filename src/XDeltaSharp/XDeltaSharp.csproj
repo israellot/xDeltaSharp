@@ -3,8 +3,8 @@
   <PropertyGroup>
     <PackageId>xdelta</PackageId>
     <Title>XDeltaSharp</Title>
-    <Description>Create and apply RFC 3284 VCDIFF binary patches in .NET 8. Encode at levels 0–9 and decode to arrays, spans, or streams with per-window and total output limits.</Description>
-    <PackageTags>vcdiff;xdelta;xdelta3;binary-diff;delta-compression;patch</PackageTags>
+    <Description>XDeltaSharp (NuGet xdelta) creates and applies VCDIFF binary patches in managed C# on .NET 8–11. Build incremental file updates, decode streams with output limits and exchange compatible patches with xdelta3 without native dependencies.</Description>
+    <PackageTags>xdelta;xdeltasharp;xdelta3;vcdiff;rfc3284;binary-diff;binary-patch;delta-compression;incremental-updates;dotnet;csharp</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="XDeltaSharp.Tests" />
